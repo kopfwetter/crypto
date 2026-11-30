@@ -1,6 +1,11 @@
 # Prüft bei jedem Push: Testvektoren gegen WebCrypto und noble, und dass vectors.json zu generate.py passt
 stages: [test]
 
+secrets:
+  stage: test
+  image: { name: zricethezav/gitleaks:latest, entrypoint: [""] }
+  script: [gitleaks detect --source . --config .gitleaks.toml -v --no-banner]
+
 vectors:
   stage: test
   image: node:22-slim

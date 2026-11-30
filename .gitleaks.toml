@@ -1,0 +1,9 @@
+# Ergänzt die Standardregeln von gitleaks um bekannte Fehlalarme.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Feste, öffentliche Testvektoren"
+# vectors.json enthält absichtlich deterministische Testschlüssel (Salt 00..0f, DEK 20..3f, Testpasswort),
+# erzeugt von generate.py. Das sind keine Geheimnisse; andere Implementierungen müssen sie nachrechnen können.
+paths = ['''vectors/vectors\.json''', '''vectors/generate\.py''']
