@@ -1,9 +1,12 @@
-# Kopfwetter: Kryptografie und Bedrohungsmodell (Spezifikation)
+# Kryptografie und Bedrohungsmodell
+
+> Die Spezifikation wird auch eigenständig gepflegt, mit Testvektoren und Entwürfen für Teilen und
+> Post-Quanten-Kryptografie: Repository **kopfwetter/crypto** (Apache-2.0).
 
 Stand: Protokoll `kopfwetter-app/v2` (in der Datenbank unter `meta.protocol`).
-Die Testvektoren in [`vectors/vectors.json`](vectors/vectors.json) legen jedes Verfahren auf Bytes fest.
+Die Testvektoren in [`tests/vectors/vectors.json`](../tests/vectors/vectors.json) legen jedes Verfahren auf Bytes fest.
 Erzeugt werden sie unabhängig mit Python (`argon2-cffi`, `cryptography`). Geprüft werden sie mit WebCrypto und mit
-dem noble-Ersatz (`npm run check`), Argon2id dabei jeweils mit hash-wasm wie in der App.
+dem noble-Ersatz (`node tests/vectors/check.mjs`), Argon2id dabei jeweils mit hash-wasm wie in der App.
 
 ## Ziel
 
@@ -109,4 +112,24 @@ das ausschließlich das Übersetzen von WebAssembly zulässt, kein `eval` von Ja
 
 - **Sicherheitsschlüssel:** Entsperren mit Passkey oder Sicherheitsschlüssel (WebAuthn PRF) würde das Raten von Passwörtern ganz ausschließen.
 - **Biometrie in den Apps:** Entsperren per Fingerabdruck oder Gesicht ist noch nicht eingebaut. Dort gilt dieselbe Sperre wie im Browser.
-- **Audit:** Bisher gibt es kein externes Audit. Befunde bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
+- **Audit:** Bisher gibt es kein externes Audit. Befunde bitte nach [SECURITY.md](../SECURITY.md) melden.
+
+## Entsperren mit Biometrie (nur Android- und iOS-App, optional)
+
+Auf Wunsch legt die App den Datenschlüssel (DEK) zusätzlich auf dem Gerät ab, damit der Sperrbildschirm sich mit
+Fingerabdruck oder Face ID öffnen lässt. Der Server ist nicht beteiligt und erfährt davon nichts.
+
+- **Android:** Ein AES-256-GCM-Schlüssel im Android Keystore (`kopfwetter-unlock-v1`) verschlüsselt den DEK. Der
+  Schlüssel ist nur nach starker Biometrie (Klasse 3, `BiometricPrompt` mit `CryptoObject`) und für jede Nutzung einzeln
+  verwendbar und wird ungültig, sobald neue Biometrie angelernt wird (`setInvalidatedByBiometricEnrollment`). Gespeichert
+  wird nur der Geheimtext in den App-Einstellungen; `allowBackup` ist aus.
+- **iOS:** Keychain-Eintrag mit `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` und `biometryCurrentSet` – nicht im
+  Backup, nicht in iCloud, nach Änderung von Face ID / Touch ID unbrauchbar.
+- **Einrichten** verlangt das Passwort: Die App leitet den KEK ab, packt den DEK aus und übergibt ihn dem Plugin.
+- **Prüfung:** Die App speichert die ersten 128 Bit von SHA-256(DEK) und vergleicht sie nach dem Auslesen, damit ein
+  veralteter Eintrag nie als Schlüssel benutzt wird.
+- **Löschen:** beim Abmelden, beim Löschen des Kontos, beim Wechsel des Servers und wenn der Eintrag ungültig wird.
+
+Sicherheitsabwägung: Wer das entsperrte Gerät und den Finger bzw. das Gesicht der Person hat, kommt an das Tagebuch –
+genau wie mit dem Passwort. Wer das Risiko scheut, schaltet die Funktion nicht ein; sie ist standardmäßig aus.
+
