@@ -1,5 +1,3 @@
-**English** · [Deutsch](README.de.md)
-
 # Kopfwetter Crypto
 
 Specification, test vectors and reference verification of the end-to-end encryption of
@@ -12,8 +10,6 @@ app and adopted by other diary and health apps.
 | [vectors/](vectors/) – test vectors and verification | implemented |
 | [drafts/teilen.md](drafts/teilen.md) – sharing via an encrypted link | draft |
 | [drafts/pqc.md](drafts/pqc.md) – post-quantum cryptography (hybrid, X-Wing) | draft |
-
-The specification and drafts are written in German.
 
 ## Verifying
 

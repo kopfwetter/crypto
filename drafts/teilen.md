@@ -1,37 +1,35 @@
-# Entwurf: Teilen per verschlüsseltem Link
+# Draft: sharing via an encrypted link
 
-> **Status: Entwurf, nicht umgesetzt.** Geplant für das Add-on „Teilen“ (siehe Förderantrag). Formate und Parameter
-> können sich bis zur Umsetzung ändern; erst die Version mit Testvektoren gilt.
+> **Status: draft, not implemented.** Planned for the "Sharing" add-on (see the funding application). Formats and
+> parameters may change until it is implemented; only the version with test vectors is binding.
 
-## Ziel
+## Goal
 
-Eine Patientin gibt einer Psychiaterin oder einem Psychologen einen Ausschnitt ihres Tagebuchs zum Lesen frei.
-Die Empfängerin braucht kein Konto. Der Server speichert nur Chiffrat und kann es nicht lesen. Wer nur den Link
-abfängt, kann den Inhalt nicht entschlüsseln.
+A patient gives a psychiatrist or psychologist read access to an excerpt of her diary. The recipient needs no account. The
+server only stores ciphertext and can't read it. Anyone who merely intercepts the link can't decrypt the content.
 
-## Ablauf (Skizze)
+## Flow (sketch)
 
-1. Der Client stellt den Ausschnitt zusammen (Zeitraum, Inhalte; Einträge mit „nur für mich“ sind ausgeschlossen)
-   und verschlüsselt ihn als eigenes **Freigabe-Paket**. Der DEK der Patientin verlässt das Gerät nie.
-2. Es entstehen zwei Geheimnisse:
-   - `L` – 32 Zufallsbytes, Base64url im Fragment des Links (`…/s/<id>#<L>`), erreicht nie den Server
-   - `C` – ein kurzer Code (z. B. 10 Zeichen aus dem Alphabet des Wiederherstellungsschlüssels, 50 Bit), den die
-     Patientin auf anderem Weg weitergibt
-3. Schlüssel des Pakets: `K = Argon2id(C, salt = L, m = 64 MiB, t = 3, p = 1)` → HKDF → AES-256-GCM.
-   Das teure Argon2id macht das Durchprobieren des Codes auch mit Link unpraktikabel.
-4. Kennung beim Server: `id = hex(HKDF(L, "kopfwetter-app/share-id/v1")[0:16])`. Der Server kennt `id`,
-   Ablaufdatum, erlaubte Öffnungen und das Chiffrat, aber weder `L` noch `C`.
-5. Ablauf, Öffnungsgrenze und Widerruf setzt der Server durch; danach löscht er das Paket.
-   Öffnungen werden mit Zeitpunkt protokolliert, damit die Patientin sie sieht.
+1. The client compiles the excerpt (period, contents; entries marked "only for me" are excluded) and encrypts it as a
+   separate **share package**. The patient's DEK never leaves the device.
+2. Two secrets are created:
+   - `L`: 32 random bytes, Base64url in the fragment of the link (`…/s/<id>#<L>`), never reaches the server
+   - `C`: a short code (e.g. 10 characters from the recovery key alphabet, 50 bits) that the patient passes on by another route
+3. Key of the package: `K = Argon2id(C, salt = L, m = 64 MiB, t = 3, p = 1)` → HKDF → AES-256-GCM.
+   The expensive Argon2id makes trying out codes impractical even with the link.
+4. Identifier on the server: `id = hex(HKDF(L, "kopfwetter-app/share-id/v1")[0:16])`. The server knows `id`, expiry date,
+   permitted number of openings and the ciphertext, but neither `L` nor `C`.
+5. The server enforces expiry, opening limit and revocation; after that it deletes the package.
+   Openings are logged with their time so that the patient can see them.
 
-## Grenzen
+## Limits
 
-- Was einmal gelesen wurde, lässt sich nicht zurückholen. Die App erklärt das vor dem Teilen.
-- Wer Link **und** Code hat, kann lesen, solange der Link gilt.
-- Der Ansatz ist rein symmetrisch und damit nicht auf klassische Public-Key-Verfahren angewiesen (siehe `pqc.md`).
+- What has been read once can't be taken back. The app explains this before sharing.
+- Whoever has the link **and** the code can read as long as the link is valid.
+- The approach is purely symmetric and therefore doesn't depend on classical public-key algorithms (see `pqc.md`).
 
-## Offene Fragen
+## Open questions
 
-- Länge und Alphabet des Codes; Argon2id-Parameter auf schwachen Geräten der Empfängerinnen
-- Ob der Server vor dem Ausliefern einen Nachweis über `C` verlangen soll, ohne `C` zu erfahren
-- Format des Pakets (JSON-Struktur, Auffüllen auf Größenstufen wie bei Datensätzen)
+- Length and alphabet of the code; Argon2id parameters on recipients' weak devices
+- Whether the server should require proof of `C` before delivering, without learning `C`
+- Format of the package (JSON structure, padding to size classes as for records)

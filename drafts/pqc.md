@@ -1,27 +1,27 @@
-# Entwurf: Post-Quanten-Kryptografie
+# Draft: post-quantum cryptography
 
-> **Status: Entwurf, nicht umgesetzt.**
+> **Status: draft, not implemented.**
 
-## Einordnung
+## Assessment
 
-| Baustein | Verfahren heute | Quantenrisiko | Plan |
+| Building block | Algorithm today | Quantum risk | Plan |
 | --- | --- | --- | --- |
-| Inhalte | AES-256-GCM | gering | bleibt |
-| Passwort | Argon2id, HKDF-SHA-256 | gering | bleibt |
-| Teilen per Link | symmetrisch (`teilen.md`) | gering | bleibt symmetrisch |
-| Dauerhafte Freigabe an eine Praxis | – | hoch bei klassischem Schlüsselaustausch | hybrid |
-| Neues Gerät koppeln | – | hoch bei klassischem Schlüsselaustausch | hybrid |
-| Transport | TLS über Browser/Cloudflare | Browser verhandeln X25519MLKEM768 | Konfiguration prüfen |
+| Content | AES-256-GCM | low | stays |
+| Password | Argon2id, HKDF-SHA-256 | low | stays |
+| Sharing via link | symmetric (`teilen.md`) | low | stays symmetric |
+| Permanent sharing with a practice | – | high with classical key exchange | hybrid |
+| Pairing a new device | – | high with classical key exchange | hybrid |
+| Transport | TLS via browser/Cloudflare | browsers negotiate X25519MLKEM768 | check configuration |
 
-Risiko „harvest now, decrypt later“: Mitgeschnittene Schlüsselaustausche mit klassischen Public-Key-Verfahren könnten
-später mit Quantencomputern gebrochen werden. Symmetrische Verfahren mit 256-Bit-Schlüsseln sind davon kaum betroffen.
+The "harvest now, decrypt later" risk: recorded key exchanges using classical public-key algorithms could later be broken
+with quantum computers. Symmetric algorithms with 256-bit keys are hardly affected.
 
 ## Plan
 
-- **Hybrides KEM:** X-Wing (X25519 + ML-KEM-768), draft-connolly-cfrg-xwing-kem. Ausweichweg: hybride KEMs aus
-  draft-ietf-hpke-pq. Hybrid entspricht der Empfehlung des BSI (TR-02102-1).
-- **Bibliothek:** @noble/post-quantum (MIT), dieselbe Familie wie @noble/hashes und @noble/ciphers.
-  WebCrypto-ML-KEM, wo der Browser es anbietet.
-- **Versionierung:** Jede Freigabe und jeder Schlüssel trägt eine Kennung des Verfahrens
-  (z. B. `kopfwetter-app/share-kem/xwing-v1`), damit Algorithmen später getauscht werden können.
-- **Testvektoren:** wie für Protokoll v2, unabhängig erzeugt und gegen eine zweite Implementierung geprüft.
+- **Hybrid KEM:** X-Wing (X25519 + ML-KEM-768), draft-connolly-cfrg-xwing-kem. Fallback: hybrid KEMs from
+  draft-ietf-hpke-pq. Hybrid follows the recommendation of the German BSI (TR-02102-1).
+- **Library:** @noble/post-quantum (MIT), the same family as @noble/hashes and @noble/ciphers.
+  WebCrypto ML-KEM where the browser offers it.
+- **Versioning:** every share and every key carries an identifier of the algorithm
+  (e.g. `kopfwetter-app/share-kem/xwing-v1`), so that algorithms can be replaced later.
+- **Test vectors:** as for protocol v2, generated independently and verified against a second implementation.
