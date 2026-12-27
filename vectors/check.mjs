@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Torsten Albrecht
 // SPDX-License-Identifier: Apache-2.0
-// Prüft die Testvektoren (vectors.json, erzeugt mit Python: argon2-cffi und cryptography) gegen
-//   1. WebCrypto (crypto.subtle, wie im Browser) und
-//   2. den noble-Ersatz aus src/subtle-noble.js (für WebViews ohne WebCrypto).
-// Argon2id kommt in beiden Fällen aus hash-wasm, wie in der App.
-// Aufruf: npm ci && npm run check
-// Optional: KOPFWETTER_APP=/pfad/zur/app prüft zusätzlich, dass static/app.js dieselben Kennungen verwendet.
+// Checks the test vectors (vectors.json, created with Python: argon2-cffi and cryptography) against
+//   1. WebCrypto (crypto.subtle, as in the browser) and
+//   2. the noble replacement from src/subtle-noble.js (for WebViews without WebCrypto).
+// Argon2id comes from hash-wasm in both cases, as in the app.
+// Usage: npm ci && npm run check
+// Optional: KOPFWETTER_APP=/path/to/app additionally checks that static/app.js uses the same identifiers.
 import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { subtle as nobleSubtle } from "../src/subtle-noble.js";
@@ -31,7 +31,7 @@ async function run(name, subtle) {
   const aes = (raw, usages) => subtle.importKey("raw", raw, { name: "AES-GCM", length: 256 }, false, usages);
   const k = V.kdf, pw = k.password.normalize("NFKC");
 
-  // Passwort -> Argon2id -> master -> authKey / KEK
+  // Password -> Argon2id -> master -> authKey / KEK
   const master = await hashwasm.argon2id({ password: pw, salt: unb64(k.salt), parallelism: k.p, iterations: k.t, memorySize: k.m, hashLength: 32, outputType: "binary" });
   eq("argon2id master", hex(master), k.master_hex);
   const hk = await subtle.importKey("raw", master, "HKDF", false, ["deriveBits", "deriveKey"]);
@@ -39,20 +39,20 @@ async function run(name, subtle) {
   const kekRaw = await bits(hk, "kopfwetter-app/kek/v1");
   eq("kek", hex(kekRaw), k.kek_hex);
 
-  // v1-Ableitung (PBKDF2), nur noch für die Anmeldung vor der Umstellung
+  // v1 derivation (PBKDF2), only needed to sign in before the migration
   const base = await subtle.importKey("raw", te.encode(pw), "PBKDF2", false, ["deriveBits"]);
   const m1 = new Uint8Array(await subtle.deriveBits({ name: "PBKDF2", salt: unb64(k.salt), iterations: V.kdf_v1.i, hash: "SHA-256" }, base, 256));
   eq("pbkdf2 master (v1)", hex(m1), V.kdf_v1.master_hex);
   eq("authKey (v1)", b64(await bits(await subtle.importKey("raw", m1, "HKDF", false, ["deriveBits"]), "kopfwetter-app/auth/v1")), V.kdf_v1.authKey);
 
-  // DEK einpacken (AES-GCM, AAD kopfwetter-app/dek/v1) und wieder auspacken
+  // Wrap the DEK (AES-GCM, AAD kopfwetter-app/dek/v1) and unwrap it again
   const kek = await aes(kekRaw, ["encrypt", "decrypt"]), aad = te.encode(V.dek.aad), w = V.dek.wrappedKey;
   const ct = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv: unb64(w.iv), additionalData: aad }, kek, unhex(V.dek.dek_hex)));
   eq("wrappedKey.ct", b64(ct), w.ct);
   const dek = new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: unb64(w.iv), additionalData: aad }, kek, unb64(w.ct)));
   eq("unwrap", hex(dek), V.dek.dek_hex);
 
-  // Wiederherstellungsschlüssel
+  // Recovery key
   const r = V.recovery, raw = parseRecoveryKey(r.key);
   eq("recovery.raw", hex(raw), r.raw_hex);
   const rhk = await subtle.importKey("raw", raw, "HKDF", false, ["deriveBits", "deriveKey"]);
@@ -62,7 +62,7 @@ async function run(name, subtle) {
   const rdek = new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: unb64(r.recoveryWrapped.iv), additionalData: aad }, await aes(rkekRaw, ["decrypt"]), unb64(r.recoveryWrapped.ct)));
   eq("recovery.unwrap", hex(rdek), V.dek.dek_hex);
 
-  // Datensatz: Kennung per HMAC, Inhalt aufgefüllt, AAD mit Kennung
+  // Record: identifier by HMAC, content padded, AAD with the identifier
   const R = V.record;
   const dhk = await subtle.importKey("raw", dek, "HKDF", false, ["deriveBits", "deriveKey"]);
   eq("record.idKey", hex(await bits(dhk, "kopfwetter-app/record-id/v1")), R.idKey_hex);
@@ -76,21 +76,21 @@ async function run(name, subtle) {
   eq("record.body", JSON.stringify(o), R.body);
   let moved = false;
   try { await subtle.decrypt({ name: "AES-GCM", iv: unb64(R.sealed.iv), additionalData: te.encode("kopfwetter-app/record/v1:" + "0".repeat(32)) }, dk, unb64(R.sealed.ct)); moved = true; } catch {}
-  if (moved) fails.push("record: Entschlüsselung unter fremder Kennung hätte scheitern müssen");
+  if (moved) fails.push("record: decryption under a different identifier should have failed");
 
   console.log(fails.length ? `✗ ${name}\n  ${fails.join("\n  ")}` : `✓ ${name}`);
   return fails.length;
 }
 
-// Optional: Abgleich mit der App (schützt vor unbemerkten Abweichungen zwischen Spezifikation und App)
+// Optional: comparison with the app (protects against unnoticed differences between the specification and the app)
 let missing = [];
 if (process.env.KOPFWETTER_APP) {
   const appJs = readFileSync(process.env.KOPFWETTER_APP.replace(/\/$/, "") + "/static/app.js", "utf8");
   const labels = ["kopfwetter-app/auth/v1", "kopfwetter-app/kek/v1", V.dek.aad, "kopfwetter-app/recovery-auth/v1",
     "kopfwetter-app/recovery-kek/v1", "kopfwetter-app/record-id/v1", "kopfwetter-app/record/v1:"];
   missing = labels.filter((l) => !appJs.includes(`"${l}"`));
-  console.log(missing.length ? "✗ static/app.js verwendet andere Kennungen, fehlt: " + missing.join(", ") : "✓ Kennungen in static/app.js");
+  console.log(missing.length ? "✗ static/app.js uses different identifiers, missing: " + missing.join(", ") : "✓ Identifiers in static/app.js");
 }
 
-const n = missing.length + (await run("WebCrypto", webcrypto.subtle)) + (await run("noble-Ersatz", nobleSubtle));
+const n = missing.length + (await run("WebCrypto", webcrypto.subtle)) + (await run("noble replacement", nobleSubtle));
 process.exit(n ? 1 : 0);

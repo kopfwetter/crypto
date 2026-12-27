@@ -1,4 +1,4 @@
-# Prüft bei jedem Push: Testvektoren gegen WebCrypto und noble, und dass vectors.json zu generate.py passt
+# Checks on every push: test vectors against WebCrypto and noble, and that vectors.json matches generate.py
 stages: [test]
 
 secrets:

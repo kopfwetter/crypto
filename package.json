@@ -2,12 +2,12 @@
   "name": "@kopfwetter/crypto",
   "version": "0.2.0",
   "private": true,
-  "description": "Spezifikation, Testvektoren und Referenz-Prüfung der Ende-zu-Ende-Verschlüsselung von Kopfwetter",
+  "description": "Specification, test vectors and reference check of Kopfwetter's end-to-end encryption",
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {
     "check": "node vectors/check.mjs",
-    "check:generate": "python3 vectors/generate.py | diff -u vectors/vectors.json - && echo '✓ vectors.json entspricht generate.py'"
+    "check:generate": "python3 vectors/generate.py | diff -u vectors/vectors.json - && echo '✓ vectors.json matches generate.py'"
   },
   "dependencies": {
     "@noble/ciphers": "2.4.0",

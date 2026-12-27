@@ -1,4 +1,4 @@
 Kopfwetter Crypto
 Copyright 2026 Torsten Albrecht
 
-Verwendet: @noble/hashes und @noble/ciphers (MIT, Paul Miller), hash-wasm (MIT, Dani Biró).
+Uses: @noble/hashes and @noble/ciphers (MIT, Paul Miller), hash-wasm (MIT, Dani Biró).
